@@ -58,7 +58,11 @@ if (isPng) {
   const trailer = poster.subarray(poster.length - 12);
   const iend = Buffer.from([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
   if (!trailer.equals(iend)) refuse("poster is a truncated PNG (missing IEND trailer)");
-  // PNG IHDR: width and height are big-endian uint32 at offsets 16 and 20.
+  // PNG IHDR: width and height are big-endian uint32 at offsets 16 and 20,
+  // but only once the chunk at offset 12 is really IHDR — a file with the
+  // right magic and trailer but a reordered first chunk would misread.
+  const ihdr = poster.subarray(12, 16).toString("ascii");
+  if (ihdr !== "IHDR") refuse(`poster has no IHDR chunk where one belongs (found ${ihdr})`);
   const width = poster.readUInt32BE(16);
   const height = poster.readUInt32BE(20);
   if (width > MAX_SIDE || height > MAX_SIDE) {
